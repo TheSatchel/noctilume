@@ -20,7 +20,7 @@
       if (kind === "white") {
         for (let i = 0; i < length; i++) samples[i] = Math.random() * 2 - 1;
       } else if (kind === "brown") {
-        const leak = Math.exp(-2 * Math.PI * 28 / rate);
+        const leak = Math.exp((-2 * Math.PI * 28) / rate);
         const step = Math.sqrt(1 - leak * leak) * 0.82;
         let last = 0;
         for (let i = 0; i < length; i++) {
@@ -40,7 +40,7 @@
           const amplitude = 0.16 + Math.random() ** 2 * 0.68;
           for (let j = 0; j < count && start + j < length; j++) {
             const t = j / rate;
-            const envelope = amplitude * Math.min(1, t / 0.0015) * Math.exp(-7 * j / count);
+            const envelope = amplitude * Math.min(1, t / 0.0015) * Math.exp((-7 * j) / count);
             const noise = Math.random() * 2 - 1;
             const drop = Math.sin(2 * Math.PI * frequency * t + 3200 * t * t);
             samples[start + j] += envelope * (rain ? 0.34 * noise + 0.66 * drop : noise);
@@ -54,7 +54,7 @@
   }
 
   function makeVoice(engine, name) {
-    const {ctx} = engine;
+    const { ctx } = engine;
     const output = ctx.createGain();
     output.gain.value = 0;
     output.connect(engine.master);
@@ -133,7 +133,7 @@
           for (const node of [...sources, ...nodes]) node.disconnect();
         };
         for (const source of sources) source.stop(now + fadeOut + 0.015);
-      }
+      },
     };
   }
 
@@ -144,17 +144,18 @@
     const master = ctx.createGain();
     master.gain.value = volume ** 1.6 * 0.82;
     master.connect(ctx.destination);
-    return {ctx, master, buffers: new Map()};
+    return { ctx, master, buffers: new Map() };
   }
 
   function setVolume(next) {
     volume = Math.min(1, Math.max(0, Number(next)));
-    if (session) session.master.gain.setTargetAtTime(volume ** 1.6 * 0.82, session.ctx.currentTime, 0.045);
+    if (session)
+      session.master.gain.setTargetAtTime(volume ** 1.6 * 0.82, session.ctx.currentTime, 0.045);
   }
 
   function closeSession() {
     if (!session) return;
-    const {ctx} = session;
+    const { ctx } = session;
     current = null;
     session = null;
     if (ctx.state !== "closed") ctx.close().catch(() => {});
@@ -193,5 +194,5 @@
     clearTimeout(idleTimer);
     closeSession();
   });
-  window.NightAudio = Object.freeze({play, stop, setVolume});
+  window.NightAudio = Object.freeze({ play, stop, setVolume });
 })();

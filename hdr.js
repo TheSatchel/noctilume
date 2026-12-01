@@ -2,26 +2,38 @@
   "use strict";
 
   const limit = (value, lower, upper) => Math.max(lower, Math.min(value, upper));
-  const decode = value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  const encode = value => value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055;
+  const decode = (value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  const encode = (value) => (value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055);
 
   // 色温只描述近似屏幕颜色，实际发光颜色取决于显示器和系统色彩设置。
   const temperatureStops = [
-    [1000, 255, 68, 0], [1500, 255, 108, 0], [2000, 255, 137, 18],
-    [2500, 255, 161, 72], [3000, 255, 180, 107], [3500, 255, 196, 137],
-    [4000, 255, 209, 163], [4500, 255, 220, 185], [5000, 255, 230, 206],
-    [5500, 255, 239, 225], [6000, 255, 247, 241], [6500, 255, 255, 255],
-    [7500, 231, 238, 255], [10000, 201, 219, 255]
+    [1000, 255, 68, 0],
+    [1500, 255, 108, 0],
+    [2000, 255, 137, 18],
+    [2500, 255, 161, 72],
+    [3000, 255, 180, 107],
+    [3500, 255, 196, 137],
+    [4000, 255, 209, 163],
+    [4500, 255, 220, 185],
+    [5000, 255, 230, 206],
+    [5500, 255, 239, 225],
+    [6000, 255, 247, 241],
+    [6500, 255, 255, 255],
+    [7500, 231, 238, 255],
+    [10000, 201, 219, 255],
   ];
 
   function lightColor(kelvin, tint) {
-    if (tint) return [1, 3, 5].map(start => decode(parseInt(tint.slice(start, start + 2), 16) / 255));
+    if (tint) return [1, 3, 5].map((start) => decode(parseInt(tint.slice(start, start + 2), 16) / 255));
     const temperature = limit(kelvin, 1000, 10000);
-    const index = Math.max(1, temperatureStops.findIndex(stop => stop[0] >= temperature));
+    const index = Math.max(
+      1,
+      temperatureStops.findIndex((stop) => stop[0] >= temperature),
+    );
     const lower = temperatureStops[index - 1];
     const upper = temperatureStops[index];
     const fraction = (temperature - lower[0]) / (upper[0] - lower[0]);
-    return [1, 2, 3].map(channel => {
+    return [1, 2, 3].map((channel) => {
       const value = (lower[channel] + fraction * (upper[channel] - lower[channel])) / 255;
       return decode(value);
     });
@@ -36,11 +48,13 @@
   const fixtures = {
     bedside: () => 1,
     desk: (x, y) => 0.075 + 0.925 * gaussian((x - 0.55) / 0.36, (y - 0.69) / 0.31),
-    floor: (x, y) => 0.045 + 0.955 * gaussian((x - 0.50) / (0.19 + (1 - y) * 0.40), (y - 0.22) / 0.49),
-    candle: (x, y) => 0.012 + 0.70 * gaussian((x - 0.50) / 0.13, (y - 0.54) / 0.21)
-      + 0.288 * gaussian((x - 0.50) / 0.34, (y - 0.54) / 0.43),
-    camp: (x, y) => 0.15 + 0.85 * gaussian((x - 0.50) / 0.53, (y - 0.50) / 0.60),
-    ambient: (x, y) => 0.04 + 0.96 * gaussian((x - 0.03) / 0.61, (y - 0.6) / 1.05)
+    floor: (x, y) => 0.045 + 0.955 * gaussian((x - 0.5) / (0.19 + (1 - y) * 0.4), (y - 0.22) / 0.49),
+    candle: (x, y) =>
+      0.012 +
+      0.7 * gaussian((x - 0.5) / 0.13, (y - 0.54) / 0.21) +
+      0.288 * gaussian((x - 0.5) / 0.34, (y - 0.54) / 0.43),
+    camp: (x, y) => 0.15 + 0.85 * gaussian((x - 0.5) / 0.53, (y - 0.5) / 0.6),
+    ambient: (x, y) => 0.04 + 0.96 * gaussian((x - 0.03) / 0.61, (y - 0.6) / 1.05),
   };
 
   // SDR 和 HDR 使用同一份光形；宽缓渐变只需小纹理，切换灯具时才计算。
@@ -61,7 +75,7 @@
       profiles.set(name, {
         values: profile,
         max: maxLevel / (levels - 1),
-        mean: sum / profile.length / (levels - 1)
+        mean: sum / profile.length / (levels - 1),
       });
     }
     return profiles.get(name);
@@ -75,8 +89,7 @@
   }
 
   function intensityFor(settings, extended) {
-    return decode(limit(settings.brightness / 100, 0, 1))
-      * (extended ? limit(settings.peak, 1, 3) : 1);
+    return decode(limit(settings.brightness / 100, 0, 1)) * (extended ? limit(settings.peak, 1, 3) : 1);
   }
 
   function fillFrame(target, settings, extended) {
@@ -85,7 +98,7 @@
     const intensity = intensityFor(settings, extended);
     const palette = extended ? new Uint16Array(levels * 3) : new Uint8Array(levels * 3);
     for (let level = 0; level < levels; level++) {
-      const strength = intensity * level / (levels - 1);
+      const strength = (intensity * level) / (levels - 1);
       for (let channel = 0; channel < 3; channel++) {
         const value = encode(color[channel] * strength);
         palette[level * 3 + channel] = extended ? toHalf(value) : Math.round(value * 255);
@@ -107,7 +120,8 @@
     canvas.width = width;
     canvas.height = height;
     canvas.setAttribute("aria-hidden", "true");
-    canvas.style.cssText = "display:none;width:100%;height:100%;pointer-events:none;dynamic-range-limit:no-limit";
+    canvas.style.cssText =
+      "display:none;width:100%;height:100%;pointer-events:none;dynamic-range-limit:no-limit";
     return canvas;
   }
 
@@ -124,7 +138,9 @@
 
     static preview(kelvin = 2700, brightness = 100, tint = null) {
       const strength = decode(limit(brightness / 100, 0, 1));
-      const channels = lightColor(kelvin, tint).map(value => Math.round(encode(value * strength) * 255));
+      const channels = lightColor(kelvin, tint).map((value) =>
+        Math.round(encode(value * strength) * 255),
+      );
       return `rgb(${channels.join(", ")})`;
     }
 
@@ -151,7 +167,8 @@
     }
 
     async prepare() {
-      if (this.destroyed || this.pending || this.device || !this.display.matches || !navigator.gpu) return;
+      if (this.destroyed || this.pending || this.device || !this.display.matches || !navigator.gpu)
+        return;
       this.pending = true;
       let device;
       try {
@@ -165,12 +182,15 @@
         let readToneMapping = false;
         device.pushErrorScope("validation");
         context.configure({
-          device, format: "rgba16float", colorSpace: "srgb", alphaMode: "opaque",
+          device,
+          format: "rgba16float",
+          colorSpace: "srgb",
+          alphaMode: "opaque",
           usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_DST,
           get toneMapping() {
             readToneMapping = true;
             return { mode: "extended" };
-          }
+          },
         });
         const error = await device.popErrorScope();
         const extended = context.getConfiguration
@@ -204,7 +224,7 @@
     }
 
     set(settings) {
-      if (Object.keys(settings).every(key => settings[key] === this.settings[key])) return;
+      if (Object.keys(settings).every((key) => settings[key] === this.settings[key])) return;
       const retry = settings.hdr && !this.settings.hdr;
       Object.assign(this.settings, settings);
       this.draw();
@@ -219,8 +239,10 @@
         try {
           fillFrame(this.hdrFrame, this.settings, true);
           this.device.queue.writeTexture(
-            { texture: this.context.getCurrentTexture() }, this.hdrFrame,
-            { bytesPerRow: width * 8 }, [width, height]
+            { texture: this.context.getCurrentTexture() },
+            this.hdrFrame,
+            { bytesPerRow: width * 8 },
+            [width, height],
           );
         } catch {
           this.release();
