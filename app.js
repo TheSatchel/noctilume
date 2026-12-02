@@ -439,9 +439,10 @@
     }
     if (Object.keys(profile).length === 1) throw new Error("文件中没有可用的屏幕亮度读数。");
     macSnapshot = profile;
-    if (profile.referenceWhiteNits) state.manualReference = false;
     adaptLight();
-    $("import-message").textContent = "已载入内置屏读数，仅用于本页。";
+    $("import-message").textContent = state.manualReference
+      ? "已载入内置屏读数。参考白仍使用手动值，可点“恢复自动参考白”采用系统读数。"
+      : "已载入内置屏读数，仅用于本页。";
   }
   $("import-screen").addEventListener("click", () => $("profile-file").click());
   $("profile-file").addEventListener("change", async (event) => {
