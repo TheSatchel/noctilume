@@ -163,11 +163,11 @@
   function screenInfo() {
     const info = display.status;
     const snapshot = currentMacSnapshot();
-    const label = info.label || (snapshot ? "Mac 内置显示屏" : "当前屏幕");
+    const label = library.selectionLabel || info.label || (snapshot ? "Mac 内置显示屏" : "当前屏幕");
     const pieces = [label, info.highDynamicRange ? "支持 HDR" : "当前 SDR"];
     const headroom = screenHeadroom();
     if (headroom !== null) pieces.push("可用余量 " + multiplier(headroom));
-    const peakNits = info.peakNits ?? snapshot?.peakNits;
+    const peakNits = info.peakNits ?? snapshot?.peakNits ?? library.selection?.hdrPeakNits;
     if (peakNits) pieces.push("屏幕峰值能力 " + formatNits(peakNits) + " nit");
     let message = pieces.join(" · ") + "。";
     if (snapshot) {
@@ -193,11 +193,37 @@
       { ...state, peak: outputPeak(), hdr: renderer.status.active },
       reference.value,
     );
-    $("nit-peak").textContent = formatNits(estimate.peakNits);
-    $("nit-mean").textContent = formatNits(estimate.meanNits);
-    $("live-nits").textContent =
-      (reference.historical ? "按上次读数 ≈ " : "≈ ") + formatNits(estimate.peakNits) + " nit";
     const model = library.selection;
+    const snapshot = currentMacSnapshot();
+    const sdrLimit = snapshot?.sdrMaxNits ?? model?.sdrMaxNits;
+    const peakLimit = display.status.peakNits ?? snapshot?.peakNits ?? model?.hdrPeakNits;
+    const badWhite = state.manualReference && sdrLimit && reference.value > sdrLimit;
+    const exceedsPeak = renderer.status.active && peakLimit && estimate.peakNits > peakLimit;
+    const conflict = Boolean(badWhite || exceedsPeak);
+    $("nit-peak").textContent = conflict ? "—" : formatNits(estimate.peakNits);
+    $("nit-mean").textContent = conflict ? "—" : formatNits(estimate.meanNits);
+    $("live-nits").textContent = conflict
+      ? "发光亮度未知"
+      : (reference.historical ? "按上次读数 ≈ " : "≈ ") + formatNits(estimate.peakNits) + " nit";
+    $("nit-conflict").hidden = !conflict;
+    $("fix-reference").hidden = !state.manualReference;
+    if (conflict) {
+      const reason = badWhite
+        ? "手动参考白 " +
+          formatNits(reference.value) +
+          " nit 高于" +
+          (snapshot?.sdrMaxNits ? "系统报告的 SDR 模式上限 " : "该机型的 SDR 标称上限 ") +
+          formatNits(sdrLimit) +
+          " nit。"
+        : "请求的峰值超过屏幕的 HDR 峰值能力 " + formatNits(peakLimit) + " nit。";
+      $("nit-explanation").textContent =
+        reason +
+        "按当前输入换算的信号峰值为 " +
+        formatNits(estimate.peakNits) +
+        " nit，平均为 " +
+        formatNits(estimate.meanNits) +
+        " nit；实际发光亮度未知。";
+    }
     const comparison = $("model-scenario");
     comparison.hidden = !model?.sdrMaxNits;
     if (model?.sdrMaxNits) {
@@ -353,6 +379,7 @@
     const button = $("adapt-screen");
     button.disabled = true;
     try {
+      library.refreshDetection();
       if (display.status.canRequest) await display.request();
       adaptLight();
     } finally {
@@ -458,11 +485,13 @@
     sessionInfo();
     save();
   });
-  $("auto-reference").addEventListener("click", () => {
+  function restoreAutoReference() {
     state.manualReference = false;
     drawLight();
     save();
-  });
+  }
+  $("auto-reference").addEventListener("click", restoreAutoReference);
+  $("fix-reference").addEventListener("click", restoreAutoReference);
   function importSnapshot(data) {
     const valid = (value, maximum) => Number.isFinite(value) && value > 0 && value <= maximum;
     if (data?.type !== "noctilume-display-v1" || !Number.isFinite(Date.parse(data.capturedAt))) {

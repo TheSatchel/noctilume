@@ -5,6 +5,7 @@
 window.NightDisplayModels = [
   {
     id: "mbp14-m5-pro-max-2026",
+    chips: ["Apple M5 Pro", "Apple M5 Max"],
     name: "MacBook Pro 14 英寸 · M5 Pro / Max · Liquid Retina XDR (2026)",
     kind: "internal",
     modelIds: ["Mac17,7", "Mac17,9"],
@@ -18,6 +19,7 @@ window.NightDisplayModels = [
   },
   {
     id: "mbp16-m5-pro-max-2026",
+    chips: ["Apple M5 Pro", "Apple M5 Max"],
     name: "MacBook Pro 16 英寸 · M5 Pro / Max · Liquid Retina XDR (2026)",
     kind: "internal",
     modelIds: ["Mac17,6", "Mac17,8"],
@@ -31,6 +33,7 @@ window.NightDisplayModels = [
   },
   {
     id: "mbp14-m4-pro-max-2024",
+    chips: ["Apple M4 Pro", "Apple M4 Max"],
     name: "MacBook Pro 14 英寸 · M4 Pro / Max (2024)",
     kind: "internal",
     modelIds: ["Mac16,6", "Mac16,8"],
@@ -44,6 +47,7 @@ window.NightDisplayModels = [
   },
   {
     id: "mbp14-m3-pro-max-2023",
+    chips: ["Apple M3 Pro", "Apple M3 Max"],
     name: "MacBook Pro 14 英寸 · M3 Pro / Max (2023)",
     kind: "internal",
     modelIds: ["Mac15,6", "Mac15,8", "Mac15,10"],
@@ -57,6 +61,7 @@ window.NightDisplayModels = [
   },
   {
     id: "mbp14-m2-pro-max-2023",
+    chips: ["Apple M2 Pro", "Apple M2 Max"],
     name: "MacBook Pro 14 英寸 · M2 Pro / Max (2023)",
     kind: "internal",
     modelIds: ["Mac14,5", "Mac14,9"],
@@ -70,6 +75,7 @@ window.NightDisplayModels = [
   },
   {
     id: "mbp14-m1-pro-max-2021",
+    chips: ["Apple M1 Pro", "Apple M1 Max"],
     name: "MacBook Pro 14 英寸 · M1 Pro / Max (2021)",
     kind: "internal",
     modelIds: ["MacBookPro18,3", "MacBookPro18,4"],
@@ -83,6 +89,7 @@ window.NightDisplayModels = [
   },
   {
     id: "mba13-m4-2025",
+    chips: ["Apple M4"],
     name: "MacBook Air 13 英寸 · M4 (2025)",
     kind: "internal",
     modelIds: ["Mac16,12"],
@@ -96,6 +103,7 @@ window.NightDisplayModels = [
   },
   {
     id: "mba15-m4-2025",
+    chips: ["Apple M4"],
     name: "MacBook Air 15 英寸 · M4 (2025)",
     kind: "internal",
     modelIds: ["Mac16,13"],
@@ -109,6 +117,8 @@ window.NightDisplayModels = [
   },
   {
     id: "mba13-m1-2020",
+    chips: ["Apple M1"],
+    chipAndSizeAmbiguous: true,
     name: "MacBook Air 13 英寸 · M1 (2020)",
     kind: "internal",
     modelIds: ["MacBookAir10,1"],
@@ -143,7 +153,8 @@ window.NightDisplayModels = [
     hdrPeakNits: 2000,
     hdrSustainedNits: 1000,
     note: "持续全屏亮度适用于环境温度不高于 25°C。",
-    source: "https://www.apple.com/studio-display-xdr/pdf/Studio_Display_XDR_Technology_Overview_White_Paper.pdf#page=7",
+    source:
+      "https://www.apple.com/studio-display-xdr/pdf/Studio_Display_XDR_Technology_Overview_White_Paper.pdf#page=7",
   },
   {
     id: "pro-display-xdr-2019",

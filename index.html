@@ -42,12 +42,12 @@
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" }
       }
     </script>
-    <script src="./models.js?v=981417c" defer></script>
-    <script src="./model-library.js?v=981417c" defer></script>
+    <script src="./models.js?v=machine-detection-1" defer></script>
+    <script src="./model-library.js?v=machine-detection-1" defer></script>
     <script src="./display.js?v=981417c" defer></script>
     <script src="./hdr.js" defer></script>
     <script src="./audio.js" defer></script>
-    <script src="./app.js?v=981417c" defer></script>
+    <script src="./app.js?v=machine-detection-1" defer></script>
   </head>
   <body>
     <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -329,6 +329,10 @@
                 <div><span>最亮处</span><output id="nit-peak">—</output><small>nit</small></div>
                 <div><span>全屏平均</span><output id="nit-mean">—</output><small>nit</small></div>
               </div>
+              <div id="nit-conflict" hidden>
+                <p id="nit-explanation" class="hint" role="status"></p>
+                <button id="fix-reference" class="play" type="button">恢复自动参考白</button>
+              </div>
               <div class="screen-profile">
                 <button id="adapt-screen" class="play" type="button">读取并适配屏幕</button>
                 <p id="screen-info" class="hint" role="status"></p>
@@ -349,7 +353,9 @@
                 <div class="profile-import">
                   <span class="setting-label">使用 Mac 内置屏的系统读数</span>
                   <p class="hint">用读取工具按当前内屏亮度打开小夜灯，也可以导入工具导出的 JSON。</p>
-                  <a href="./tools/read-mac-display.command?v=981417c" download="read-mac-display.command"
+                  <a
+                    href="./tools/read-mac-display.command?v=981417c"
+                    download="read-mac-display.command"
                     >macOS 读取工具 ↓</a
                   >
                   <button type="button" class="text-button" id="import-screen">导入屏幕读数…</button>
