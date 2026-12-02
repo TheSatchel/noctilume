@@ -43,7 +43,7 @@
   const height = 128;
   const levels = 1024;
   const profiles = new Map();
-  const defaults = { kelvin: 2700, brightness: 35, hdr: true, peak: 2, tint: null, fixture: "bedside" };
+  const defaults = { kelvin: 2400, brightness: 72, hdr: true, peak: 2, tint: null, fixture: "bedside" };
   const gaussian = (dx, dy) => Math.exp(-(dx * dx + dy * dy));
   const fixtures = {
     bedside: () => 1,
@@ -89,7 +89,7 @@
   }
 
   function intensityFor(settings, extended) {
-    return decode(limit(settings.brightness / 100, 0, 1)) * (extended ? limit(settings.peak, 1, 3) : 1);
+    return decode(limit(settings.brightness / 100, 0, 1)) * (extended ? limit(settings.peak, 1, 32) : 1);
   }
 
   function fillFrame(target, settings, extended) {
