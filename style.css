@@ -1220,3 +1220,71 @@ input[type="number"] {
 #auto-reference {
   display: block;
 }
+
+.catalog-panel {
+  margin: 12px 0;
+  border-block: 1px solid var(--line);
+  padding: 9px 0;
+}
+.catalog-panel > summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--ink);
+}
+.model-library {
+  margin: 10px 0 5px;
+  min-width: 0;
+}
+.model-library label {
+  display: block;
+  margin: 5px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.model-library select {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  background: var(--soft);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 7px;
+  font: inherit;
+  font-size: 13px;
+}
+.model-library p,
+.model-scenario {
+  margin: 7px 0;
+  line-height: 1.55;
+  font-size: 12px;
+}
+.model-library dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 14px;
+  row-gap: 3px;
+  margin: 8px 0;
+  font-size: 13px;
+}
+.model-library dt {
+  color: var(--muted);
+}
+.model-library dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.model-library a,
+.model-library button {
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.model-library .model-history {
+  margin-top: 9px;
+}
+.model-scenario {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}

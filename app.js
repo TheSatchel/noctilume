@@ -59,7 +59,21 @@
     wakeLock = null;
   const root = document.documentElement;
   const session = $("session");
-  const display = new NightDisplayInfo(() => drawLight());
+  const library = new NightModelLibrary($("model-library"), (change) => {
+    if (
+      change?.forgottenModelIdentifier &&
+      macSnapshot?.modelIdentifier === change.forgottenModelIdentifier
+    ) {
+      macSnapshot = null;
+      $("import-message").textContent = "已忘记该机型在本浏览器中的读数。";
+    }
+    drawLight();
+  });
+  const display = new NightDisplayInfo((info) => {
+    library.updateScreen(info);
+    drawLight();
+  });
+  library.updateScreen(display.status);
   const renderer = new NightLightRenderer($("light-surface"), () => updateOutput());
 
   function save() {
@@ -135,6 +149,14 @@
     const snapshot = currentMacSnapshot();
     if (snapshot?.referenceWhiteNits)
       return { value: snapshot.referenceWhiteNits, source: "Mac 系统估算" };
+    const last = library.lastReading;
+    if (last?.referenceWhiteNits)
+      return {
+        value: last.referenceWhiteNits,
+        source:
+          "上次记录（" + new Date(last.capturedAt).toLocaleString("zh-CN", { hour12: false }) + "）",
+        historical: true,
+      };
     return { value: defaults.referenceWhite, source: "假设值" };
   }
   const multiplier = (value) => Number(value.toFixed(2)) + "×";
@@ -173,7 +195,20 @@
     );
     $("nit-peak").textContent = formatNits(estimate.peakNits);
     $("nit-mean").textContent = formatNits(estimate.meanNits);
-    $("live-nits").textContent = "≈ " + formatNits(estimate.peakNits) + " nit";
+    $("live-nits").textContent =
+      (reference.historical ? "按上次读数 ≈ " : "≈ ") + formatNits(estimate.peakNits) + " nit";
+    const model = library.selection;
+    const comparison = $("model-scenario");
+    comparison.hidden = !model?.sdrMaxNits;
+    if (model?.sdrMaxNits) {
+      const rated = NightLightRenderer.estimate({ ...state, hdr: false }, model.sdrMaxNits);
+      comparison.textContent =
+        "规格对照：按额定 SDR 白场 " +
+        formatNits(model.sdrMaxNits) +
+        " nit 和当前灯色、亮度计算，SDR 最亮处约 " +
+        formatNits(rated.peakNits) +
+        " nit。此值仅用于额定条件。";
+    }
     $("ref-caption").textContent =
       reference.source + " · 参考白 " + formatNits(reference.value) + " nit · 调整";
     if (document.activeElement !== $("reference-white"))
@@ -434,15 +469,41 @@
       throw new Error("请选择本机读取工具生成的 JSON。");
     }
     const profile = { capturedAt: data.capturedAt };
-    for (const key of ["referenceWhiteNits", "peakNits", "availableHeadroom", "potentialHeadroom"]) {
+    for (const key of [
+      "referenceWhiteNits",
+      "peakNits",
+      "sdrMaxNits",
+      "availableHeadroom",
+      "potentialHeadroom",
+    ]) {
       if (valid(data[key], key.endsWith("Nits") ? 10000 : 128)) profile[key] = data[key];
     }
     if (Object.keys(profile).length === 1) throw new Error("文件中没有可用的屏幕亮度读数。");
+    if (
+      typeof data.modelIdentifier === "string" &&
+      /^[A-Za-z][A-Za-z0-9]*\d+,\d+$/.test(data.modelIdentifier)
+    ) {
+      profile.modelIdentifier = data.modelIdentifier;
+    }
     macSnapshot = profile;
+    library.importSnapshot(profile);
+    const latest = library.lastReading;
+    const older =
+      profile.modelIdentifier &&
+      latest?.modelIdentifier === profile.modelIdentifier &&
+      Date.parse(latest.capturedAt) > Date.parse(profile.capturedAt);
+    if (older) {
+      macSnapshot = null;
+      adaptLight();
+      $("import-message").textContent = "这份取样较早，已保留并显示该机型较新的本地记录。";
+      return;
+    }
     adaptLight();
     $("import-message").textContent = state.manualReference
       ? "已载入内置屏读数。参考白仍使用手动值，可点“恢复自动参考白”采用系统读数。"
-      : "已载入内置屏读数，仅用于本页。";
+      : profile.modelIdentifier
+        ? "已载入本页，并在机型清单中记录本次取样。"
+        : "已载入本页。这份旧读数没有机型标识。";
   }
   $("import-screen").addEventListener("click", () => $("profile-file").click());
   $("profile-file").addEventListener("change", async (event) => {
@@ -457,7 +518,7 @@
   });
   $("clear-screen").addEventListener("click", () => {
     macSnapshot = null;
-    $("import-message").textContent = "已移除本机读数。";
+    $("import-message").textContent = "已移除本页读数。已保存的机型记录可在清单中忘记。";
     drawLight();
   });
   function openSnapshotLink() {
@@ -655,6 +716,10 @@
     });
   }
   window.addEventListener("hashchange", openSnapshotLink);
+  if (location.hash === "#model-list") $("model-list").open = true;
+  window.addEventListener("hashchange", () => {
+    if (location.hash === "#model-list") $("model-list").open = true;
+  });
   applyTheme();
   openSnapshotLink();
   showFixture();

@@ -61,7 +61,10 @@
       } else if (referenceWhiteNits && peakNits && peakNits >= referenceWhiteNits) {
         headroom = peakNits / referenceWhiteNits;
       }
+      const ratio = screen.devicePixelRatio || window.devicePixelRatio || 1;
       return {
+        pixelWidthApprox: Math.round(screen.width * ratio),
+        pixelHeightApprox: Math.round(screen.height * ratio),
         highDynamicRange: this.media.matches,
         headroom,
         referenceWhiteNits,
