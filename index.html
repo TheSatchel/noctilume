@@ -42,6 +42,7 @@
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" }
       }
     </script>
+    <script src="./display.js" defer></script>
     <script src="./hdr.js" defer></script>
     <script src="./audio.js" defer></script>
     <script src="./app.js" defer></script>
@@ -180,7 +181,7 @@
               class="fixture"
               data-id="bedside"
               data-kelvin="2400"
-              data-brightness="35"
+              data-brightness="72"
               data-description="深绿色桌面上的暖光和纸床头灯"
               aria-pressed="true"
             >
@@ -192,7 +193,7 @@
               class="fixture"
               data-id="desk"
               data-kelvin="4200"
-              data-brightness="58"
+              data-brightness="84"
               data-description="向下照亮书桌的阅读台灯"
               aria-pressed="false"
             >
@@ -204,7 +205,7 @@
               class="fixture"
               data-id="floor"
               data-kelvin="3000"
-              data-brightness="46"
+              data-brightness="77"
               data-description="立在墙边的暖色落地灯"
               aria-pressed="false"
             >
@@ -217,7 +218,7 @@
               class="fixture"
               data-id="candle"
               data-kelvin="1800"
-              data-brightness="22"
+              data-brightness="44"
               data-description="深色背景中的琥珀色烛光"
               aria-pressed="false"
             >
@@ -230,7 +231,7 @@
               class="fixture"
               data-id="camp"
               data-kelvin="3200"
-              data-brightness="43"
+              data-brightness="76"
               data-description="散发柔和暖光的露营提灯"
               aria-pressed="false"
             >
@@ -242,7 +243,7 @@
               class="fixture"
               data-id="ambient"
               data-kelvin="7000"
-              data-brightness="32"
+              data-brightness="65"
               data-description="在墙面上投射彩色光线的氛围灯"
               aria-pressed="false"
             >
@@ -261,9 +262,9 @@
             <div class="setting">
               <div class="setting-line">
                 <label for="brightness">屏幕亮度</label
-                ><output for="brightness" id="brightness-value">35%</output>
+                ><output for="brightness" id="brightness-value">72%</output>
               </div>
-              <input id="brightness" type="range" min="0" max="100" value="35" step="1" />
+              <input id="brightness" type="range" min="0" max="100" value="72" step="1" />
             </div>
             <div class="setting">
               <div class="setting-line">
@@ -299,8 +300,11 @@
               </div>
               <div class="peak" id="peak-row">
                 <div class="setting-line">
-                  <label for="peak">HDR 峰值亮度</label><output id="peak-value" for="peak">1.5×</output>
+                  <label for="peak">HDR 峰值亮度</label><output id="peak-value" for="peak">2.0×</output>
                 </div>
+                <label class="auto-peak"
+                  ><input type="checkbox" id="auto-peak" checked /> 自动匹配屏幕余量</label
+                >
                 <input
                   id="peak"
                   type="range"
@@ -323,14 +327,31 @@
                 <div><span>最亮处</span><output id="nit-peak">—</output><small>nit</small></div>
                 <div><span>全屏平均</span><output id="nit-mean">—</output><small>nit</small></div>
               </div>
+              <div class="screen-profile">
+                <button id="adapt-screen" class="play" type="button">读取并适配屏幕</button>
+                <p id="screen-info" class="hint" role="status"></p>
+              </div>
               <details class="calibration">
-                <summary id="ref-caption">参考白设为 100 nit · 调整</summary>
+                <summary id="ref-caption">参考白按 100 nit 估算 · 调整</summary>
                 <label for="reference-white">SDR 全白亮度（nit）</label
                 ><input id="reference-white" type="number" min="1" max="10000" step="any" value="100" />
                 <p class="hint">
-                  默认假设为 100 nit。填入当前系统亮度下实测的全屏 SDR
-                  白色亮度，可改善估算。实际发光亮度仍受显示器影响。
+                  若有亮度计，可填入当前系统亮度下的全屏 SDR 白色实测值。
+                  <button type="button" class="text-button" id="auto-reference">恢复自动参考白</button>
                 </p>
+                <div class="profile-import">
+                  <span class="setting-label">使用 Mac 内置屏的系统读数</span>
+                  <p class="hint">用读取工具按当前内屏亮度打开小夜灯，也可以导入工具导出的 JSON。</p>
+                  <a href="./tools/read-mac-display.command" download="read-mac-display.command"
+                    >macOS 读取工具 ↓</a
+                  >
+                  <button type="button" class="text-button" id="import-screen">导入屏幕读数…</button>
+                  <input id="profile-file" type="file" accept=".json,application/json" hidden />
+                  <button type="button" class="text-button" id="clear-screen" hidden>
+                    移除本机读数
+                  </button>
+                  <p id="import-message" class="hint" role="status"></p>
+                </div>
               </details>
             </div>
           </section>

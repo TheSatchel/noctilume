@@ -17,11 +17,12 @@
   const timers = { 0: "常亮", 15: "15 分", 30: "30 分", 60: "60 分", custom: "自定" };
   const defaults = {
     fixture: "bedside",
-    brightness: 35,
+    brightness: fixtures[0].brightness,
     kelvin: 2400,
     tint: null,
-    hdr: false,
-    peak: 1.5,
+    hdr: true,
+    peak: 2,
+    autoPeak: true,
     sound: "rain",
     volume: 25,
     timer: "0",
@@ -30,6 +31,7 @@
     base: null,
     accent: null,
     referenceWhite: 100,
+    manualReference: false,
   };
   const $ = (id) => document.getElementById(id);
   const icon = (id) => '<svg class="ic" aria-hidden="true"><use href="#i-' + id + '"/></svg>';
@@ -40,6 +42,11 @@
     saved = JSON.parse(localStorage.getItem(storageKey));
   } catch {}
   const state = { ...defaults, ...saved };
+  // 旧版没有记录用户是否手动选了倍率和参考白。保留已保存的选择。
+  if (saved && !Object.hasOwn(saved, "autoPeak")) state.autoPeak = false;
+  if (saved && !Object.hasOwn(saved, "manualReference"))
+    state.manualReference = saved.referenceWhite !== 100;
+  let macSnapshot = null;
   const fixture = () => fixtures.find((item) => item.id === state.fixture) || fixtures[0];
   if (!Object.hasOwn(themes, state.theme)) state.theme = defaults.theme;
   let mode = "studio";
@@ -52,6 +59,7 @@
     wakeLock = null;
   const root = document.documentElement;
   const session = $("session");
+  const display = new NightDisplayInfo(() => drawLight());
   const renderer = new NightLightRenderer($("light-surface"), () => updateOutput());
 
   function save() {
@@ -90,10 +98,9 @@
   function setRange(id, value, text) {
     const input = $(id);
     input.value = value;
-    input.style.setProperty(
-      "--fill",
-      (100 * (value - Number(input.min))) / (Number(input.max) - Number(input.min)) + "%",
-    );
+    const span = Number(input.max) - Number(input.min);
+    const percent = span ? (100 * (value - Number(input.min))) / span : 0;
+    input.style.setProperty("--fill", percent + "%");
     input.setAttribute("aria-valuetext", text);
     $(id + "-value").textContent = text;
   }
@@ -105,15 +112,73 @@
         : value.toLocaleString("zh-CN", {
             maximumFractionDigits: value < 10 ? 1 : 0,
           });
+  function currentMacSnapshot() {
+    const { isInternal, isExtended } = display.status;
+    if (isInternal === false || (isExtended && isInternal !== true)) return null;
+    return macSnapshot;
+  }
+  function screenHeadroom() {
+    return display.status.headroom ?? currentMacSnapshot()?.availableHeadroom ?? null;
+  }
+  function maximumPeak() {
+    const reported = screenHeadroom() ?? currentMacSnapshot()?.potentialHeadroom;
+    return bound(reported ?? 3, 1, 32);
+  }
+  function outputPeak() {
+    const requested = state.autoPeak ? (screenHeadroom() ?? defaults.peak) : state.peak;
+    return bound(requested, 1, maximumPeak());
+  }
+  function referenceWhite() {
+    if (state.manualReference) return { value: state.referenceWhite, source: "手动校准" };
+    if (display.status.referenceWhiteNits)
+      return { value: display.status.referenceWhiteNits, source: "浏览器报告" };
+    const snapshot = currentMacSnapshot();
+    if (snapshot?.referenceWhiteNits)
+      return { value: snapshot.referenceWhiteNits, source: "Mac 系统估算" };
+    return { value: defaults.referenceWhite, source: "假设值" };
+  }
+  const multiplier = (value) => Number(value.toFixed(2)) + "×";
+  function screenInfo() {
+    const info = display.status;
+    const snapshot = currentMacSnapshot();
+    const label = info.label || (snapshot ? "Mac 内置显示屏" : "当前屏幕");
+    const pieces = [label, info.highDynamicRange ? "支持 HDR" : "当前 SDR"];
+    const headroom = screenHeadroom();
+    if (headroom !== null) pieces.push("可用余量 " + multiplier(headroom));
+    const peakNits = info.peakNits ?? snapshot?.peakNits;
+    if (peakNits) pieces.push("屏幕峰值能力 " + formatNits(peakNits) + " nit");
+    let message = pieces.join(" · ") + "。";
+    if (snapshot) {
+      message +=
+        "本机读数采于 " +
+        new Date(snapshot.capturedAt).toLocaleString("zh-CN", { hour12: false }) +
+        "。";
+    } else if (macSnapshot) {
+      message +=
+        info.isInternal === false
+          ? "已停用内置屏读数。"
+          : "请将窗口移到内置屏并允许读取屏幕，以使用本机读数。";
+    } else if (!info.referenceWhiteNits) {
+      message += "浏览器未提供绝对亮度。";
+    }
+    if (info.permission === "denied") message += "屏幕详情权限已关闭。";
+    $("screen-info").textContent = message;
+    $("clear-screen").hidden = !macSnapshot;
+  }
   function updateEstimate() {
+    const reference = referenceWhite();
     const estimate = NightLightRenderer.estimate(
-      { ...state, hdr: renderer.status.active },
-      state.referenceWhite,
+      { ...state, peak: outputPeak(), hdr: renderer.status.active },
+      reference.value,
     );
     $("nit-peak").textContent = formatNits(estimate.peakNits);
     $("nit-mean").textContent = formatNits(estimate.meanNits);
     $("live-nits").textContent = "≈ " + formatNits(estimate.peakNits) + " nit";
-    $("ref-caption").textContent = "参考白设为 " + state.referenceWhite + " nit · 调整";
+    $("ref-caption").textContent =
+      reference.source + " · 参考白 " + formatNits(reference.value) + " nit · 调整";
+    if (document.activeElement !== $("reference-white"))
+      $("reference-white").value = Number(reference.value.toFixed(2));
+    screenInfo();
   }
   function updateOutput() {
     const { active, supported } = renderer.status;
@@ -134,12 +199,20 @@
       brightness: state.brightness,
       kelvin: state.kelvin,
       hdr: state.hdr,
-      peak: state.peak,
+      peak: outputPeak(),
       tint: state.tint,
     });
     setRange("kelvin", state.kelvin, state.kelvin + " K");
     setRange("brightness", state.brightness, state.brightness + "%");
-    setRange("peak", state.peak, Number(state.peak).toFixed(1) + "×");
+    $("peak").max = maximumPeak();
+    $("peak").disabled = maximumPeak() === 1;
+    setRange("peak", outputPeak(), multiplier(outputPeak()));
+    $("auto-peak").checked = state.autoPeak;
+    $("peak-desc").textContent = state.autoPeak
+      ? screenHeadroom() === null
+        ? "屏幕未报告数值余量，自动使用 2×。拖动滑块可手动调整。"
+        : "倍率跟随当前可用余量。拖动滑块可手动调整。"
+      : "手动倍率相对于 SDR 参考白，实际输出受屏幕限制。";
     $("hdr").checked = state.hdr;
     $("reset-tint").hidden = !state.tint;
     const color = NightLightRenderer.preview(state.kelvin, 100, state.tint);
@@ -223,10 +296,34 @@
     $(id).addEventListener("input", (event) => {
       state[id] = Number(event.target.value);
       if (id === "kelvin") state.tint = null;
+      if (id === "peak") state.autoPeak = false;
       drawLight();
       save();
     });
   }
+  $("auto-peak").addEventListener("change", (event) => {
+    if (!event.target.checked) state.peak = outputPeak();
+    state.autoPeak = event.target.checked;
+    drawLight();
+    save();
+  });
+  function adaptLight() {
+    state.brightness = Math.max(fixture().brightness, state.brightness);
+    state.hdr = true;
+    state.autoPeak = true;
+    drawLight();
+    save();
+  }
+  $("adapt-screen").addEventListener("click", async () => {
+    const button = $("adapt-screen");
+    button.disabled = true;
+    try {
+      if (display.status.canRequest) await display.request();
+      adaptLight();
+    } finally {
+      button.disabled = false;
+    }
+  });
   $("tint").addEventListener("input", (event) => {
     state.tint = event.target.value;
     drawLight();
@@ -317,12 +414,65 @@
   $("reference-white").value = state.referenceWhite;
   $("reference-white").addEventListener("change", (event) => {
     const value = Number(event.target.value);
-    if (value >= 1 && value <= 10000) state.referenceWhite = value;
+    if (value >= 1 && value <= 10000) {
+      state.referenceWhite = value;
+      state.manualReference = true;
+    }
     event.target.value = state.referenceWhite;
     updateEstimate();
     sessionInfo();
     save();
   });
+  $("auto-reference").addEventListener("click", () => {
+    state.manualReference = false;
+    drawLight();
+    save();
+  });
+  function importSnapshot(data) {
+    const valid = (value, maximum) => Number.isFinite(value) && value > 0 && value <= maximum;
+    if (data?.type !== "noctilume-display-v1" || !Number.isFinite(Date.parse(data.capturedAt))) {
+      throw new Error("请选择本机读取工具生成的 JSON。");
+    }
+    const profile = { capturedAt: data.capturedAt };
+    for (const key of ["referenceWhiteNits", "peakNits", "availableHeadroom", "potentialHeadroom"]) {
+      if (valid(data[key], key.endsWith("Nits") ? 10000 : 128)) profile[key] = data[key];
+    }
+    if (Object.keys(profile).length === 1) throw new Error("文件中没有可用的屏幕亮度读数。");
+    macSnapshot = profile;
+    if (profile.referenceWhiteNits) state.manualReference = false;
+    adaptLight();
+    $("import-message").textContent = "已载入内置屏读数，仅用于本页。";
+  }
+  $("import-screen").addEventListener("click", () => $("profile-file").click());
+  $("profile-file").addEventListener("change", async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    try {
+      importSnapshot(JSON.parse(await file.text()));
+    } catch {
+      $("import-message").textContent = "读取失败，请选择 macOS 读取工具生成的 JSON。";
+    }
+    event.target.value = "";
+  });
+  $("clear-screen").addEventListener("click", () => {
+    macSnapshot = null;
+    $("import-message").textContent = "已移除本机读数。";
+    drawLight();
+  });
+  function openSnapshotLink() {
+    const encoded = new URLSearchParams(location.hash.slice(1)).get("mac");
+    if (!encoded) return;
+    history.replaceState(null, "", location.pathname + location.search);
+    try {
+      const bytes = Uint8Array.from(atob(encoded.replace(/-/g, "+").replace(/_/g, "/")), (c) =>
+        c.charCodeAt(0),
+      );
+      importSnapshot(JSON.parse(new TextDecoder().decode(bytes)));
+    } catch {
+      $("import-message").textContent = "链接中的读数无法识别，请重新导入本机 JSON。";
+      document.querySelector(".calibration").open = true;
+    }
+  }
   function timerMinutes() {
     return state.timer === "custom" ? state.minutes : Number(state.timer);
   }
@@ -503,7 +653,9 @@
       hour12: false,
     });
   }
+  window.addEventListener("hashchange", openSnapshotLink);
   applyTheme();
+  openSnapshotLink();
   showFixture();
   timerUI();
   audioUI();

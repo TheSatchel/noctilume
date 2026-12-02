@@ -1183,3 +1183,40 @@ input[type="number"] {
     -webkit-mask-composite: source-in;
   }
 }
+
+.screen-profile {
+  margin: 10px 0 12px;
+}
+.screen-profile .hint,
+.profile-import .hint {
+  margin: 6px 0;
+}
+.auto-peak {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.auto-peak input {
+  accent-color: var(--accent);
+}
+.profile-import {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.profile-import a {
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  margin-right: 14px;
+}
+.profile-import button + button {
+  margin-left: 10px;
+}
+#auto-reference {
+  display: block;
+}
