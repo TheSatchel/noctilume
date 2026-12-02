@@ -3,6 +3,7 @@
 
   const namespace = "noctilume.display-library.v1.";
   const choiceKey = namespace + "choice";
+  const nativeKey = namespace + "native-selection";
   const recordPrefix = namespace + "record.";
   const catalog = () => window.NightDisplayModels || [];
   const number = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 });
@@ -43,6 +44,26 @@
     return "";
   }
 
+  function browserChip() {
+    const canvas = document.createElement("canvas");
+    const gl = canvas.getContext("webgl", { antialias: false });
+    if (!gl) return "";
+    try {
+      const info = gl.getExtension("WEBGL_debug_renderer_info");
+      if (!info) return "";
+      const renderer = gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
+      const match = String(renderer).match(/\bApple M\d+(?: (?:Pro|Max|Ultra))?(?=\s*[,)]|$)/i);
+      if (!match) return "";
+      return (
+        catalog()
+          .flatMap((model) => model.chips || [])
+          .find((chip) => chip.toLowerCase() === match[0].toLowerCase()) || match[0]
+      );
+    } finally {
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+    }
+  }
+
   function catalogModel(identifier) {
     return catalog().find((model) => model.modelIds?.includes(identifier));
   }
@@ -81,7 +102,13 @@
   class NightModelLibrary {
     constructor(container, onChange = () => {}) {
       this.onChange = onChange;
-      this.choice = stored(choiceKey);
+      const previous = stored(choiceKey);
+      this.nativeBinding = stored(nativeKey) || (previous?.origin === "snapshot" ? previous : null);
+      this.choice = previous?.origin === "manual" && previous.key ? previous : null;
+      this.chip = null;
+      this.browserIdentifier = "";
+      this.modelRequested = false;
+      this.automatic = null;
       this.records = storedRecords();
       this.screen = { isInternal: null, isExtended: window.screen.isExtended ?? null, label: "" };
       this.select = element("select");
@@ -94,7 +121,7 @@
       container.append(label, this.select, this.match, this.specs, this.history);
       this.select.addEventListener("change", () => {
         const key = this.select.value;
-        this.choice = key ? this.bind(key, "manual") : null;
+        this.choice = key === "auto" ? null : this.bind(key, "manual");
         persist(choiceKey, this.choice);
         this.render();
         this.onChange();
@@ -124,7 +151,7 @@
     }
 
     pickedModel() {
-      if (!this.choice) return null;
+      if (!this.choice) return this.automatic?.model || null;
       const key = this.choice.key;
       if (key.startsWith("record:")) {
         const identifier = key.slice(7);
@@ -139,9 +166,20 @@
         : (model.kind === "internal") === this.screen.isInternal;
     }
 
+    get detectedChip() {
+      return this.automatic?.model.chips?.includes(this.chip) ? this.chip : null;
+    }
+
+    get selectionLabel() {
+      const model = this.selection;
+      if (!model) return "";
+      return this.detectedChip ? model.name.split(" · ")[0] + " · " + this.detectedChip : model.name;
+    }
+
     get selection() {
       const model = this.pickedModel();
       if (!model || !this.sameScreenKind(model)) return null;
+      if (!this.choice) return model;
       if (
         this.screen.isInternal === false &&
         this.choice.externalLabel &&
@@ -157,7 +195,7 @@
     }
 
     recordForChoice() {
-      if (!this.choice) return null;
+      if (!this.choice) return this.automatic?.record || null;
       if (this.choice.key.startsWith("record:"))
         return this.records.get(this.choice.key.slice(7)) || null;
       const identifiers = this.pickedModel()?.modelIds || [];
@@ -196,18 +234,103 @@
         this.records.set(identifier, record);
         persist(keyForRecord, record);
       }
-      const key = "record:" + identifier;
-      const exact = catalogModel(identifier);
-      const activate =
-        exact && platform() === "macos" && this.sameScreenKind(exact) && this.choice?.key !== key;
-      if (activate) {
-        this.choice = this.bind(key, "snapshot");
-        persist(choiceKey, this.choice);
+      let activate = false;
+      if (
+        catalogModel(identifier) &&
+        platform() === "macos" &&
+        this.sameScreenKind({ kind: "internal" })
+      ) {
+        const binding = this.bind("record:" + identifier, "snapshot");
+        activate =
+          binding.key !== this.nativeBinding?.key || binding.pixels !== this.nativeBinding?.pixels;
+        this.nativeBinding = binding;
+        if (activate) persist(nativeKey, binding);
       }
       if (activate || newer) {
         this.render();
         this.onChange();
       }
+    }
+
+    autoDetection(suggested) {
+      if (
+        this.choice ||
+        platform() !== "macos" ||
+        this.screen.isInternal === false ||
+        (this.screen.isInternal !== true && this.screen.isExtended === true)
+      )
+        return null;
+
+      const internal = suggested.filter((model) => model.kind === "internal");
+      const remembered = this.nativeBinding && this.records.get(this.nativeBinding.key.slice(7));
+      const topologyUnknown = this.screen.isInternal !== true && this.screen.isExtended !== false;
+      const sameBoundPixels = this.nativeBinding?.pixels === pixels(this.screen).join("×");
+      if (topologyUnknown && (!remembered || !sameBoundPixels)) return null;
+      if (!internal.length && !remembered) return null;
+
+      if (this.chip === null) this.chip = browserChip();
+      if (!this.modelRequested && navigator.userAgentData?.getHighEntropyValues) {
+        this.modelRequested = true;
+        navigator.userAgentData
+          .getHighEntropyValues(["model"])
+          .then(({ model }) => {
+            if (!catalogModel(model)) return;
+            this.browserIdentifier = model;
+            this.render();
+            this.onChange();
+          })
+          .catch(() => {});
+      }
+      const idMatch = catalogModel(this.browserIdentifier);
+      if (
+        !topologyUnknown &&
+        idMatch &&
+        (this.screen.isInternal === true || internal.includes(idMatch))
+      ) {
+        return {
+          model: idMatch,
+          record: this.records.get(this.browserIdentifier),
+          reason: "浏览器报告型号 " + this.browserIdentifier,
+        };
+      }
+      if (remembered) {
+        const known = catalogModel(remembered.modelIdentifier);
+        const sameScreen =
+          this.screen.isInternal === true || this.nativeBinding.pixels === pixels(this.screen).join("×");
+        if (known && sameScreen && (!this.chip || known.chips?.includes(this.chip))) {
+          return {
+            model: known,
+            record: remembered,
+            reason:
+              "本机已记录型号 " + remembered.modelIdentifier + (this.chip ? " · " + this.chip : ""),
+          };
+        }
+      }
+      if (topologyUnknown) return null;
+      const matching = internal.filter((model) => !this.chip || model.chips?.includes(this.chip));
+      const records = matching.flatMap((model) =>
+        (model.modelIds || []).map((id) => this.records.get(id)).filter(Boolean),
+      );
+      if (records.length === 1) {
+        const record = records[0];
+        return {
+          model: catalogModel(record.modelIdentifier),
+          record,
+          reason: "本机已记录型号 " + record.modelIdentifier + (this.chip ? " · " + this.chip : ""),
+        };
+      }
+      if (this.chip && matching.length === 1 && !matching[0].chipAndSizeAmbiguous) {
+        return {
+          model: matching[0],
+          reason: this.chip + " · " + pixels(this.screen).join(" × ") + " 像素，与清单中一项匹配",
+        };
+      }
+      return null;
+    }
+
+    refreshDetection() {
+      this.chip = null;
+      this.render();
     }
 
     suggestedModels() {
@@ -223,7 +346,11 @@
 
     render() {
       const suggested = this.suggestedModels();
-      const options = [new Option("不使用机型记录", "")];
+      this.automatic = this.autoDetection(suggested);
+      const options = [
+        new Option(this.automatic ? "自动识别 · " + this.selectionLabel : "自动识别当前屏幕", "auto"),
+        new Option("停用机型识别", "none"),
+      ];
       function group(name, items) {
         if (!items.length) return;
         const list = element("optgroup");
@@ -249,13 +376,15 @@
           .map((model) => [model.name, model.id]),
       );
       this.select.replaceChildren(...options);
-      this.select.value = this.choice?.key || "";
+      this.select.value = this.choice?.key || "auto";
       const model = this.pickedModel();
       if (model && !this.selection) {
         this.match.textContent =
           "正在查看机型资料。当前屏幕与选择不匹配或尚未识别，亮度估算未采用该记录。";
-      } else if (this.choice?.origin === "snapshot") {
-        this.match.textContent = "本机读数中的型号标识与机型清单一致。";
+      } else if (this.automatic) {
+        this.match.textContent = this.automatic.reason + "。";
+      } else if (this.choice?.key === "none") {
+        this.match.textContent = "已停用机型识别。";
       } else if (model) {
         this.match.textContent = "已手动选择当前屏幕的机型。";
       } else {
@@ -309,7 +438,11 @@
       forget.addEventListener("click", () => {
         this.records.delete(record.modelIdentifier);
         persist(recordPrefix + record.modelIdentifier, null);
-        if (this.choice.key.startsWith("record:")) this.choice = null;
+        if (this.choice?.key.startsWith("record:")) this.choice = null;
+        if (this.nativeBinding?.key === "record:" + record.modelIdentifier) {
+          this.nativeBinding = null;
+          persist(nativeKey, null);
+        }
         if (stored(choiceKey)?.key === "record:" + record.modelIdentifier) persist(choiceKey, null);
         this.render();
         this.onChange({ forgottenModelIdentifier: record.modelIdentifier });
