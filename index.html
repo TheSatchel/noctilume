@@ -42,6 +42,8 @@
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" }
       }
     </script>
+    <script src="./models.js" defer></script>
+    <script src="./model-library.js" defer></script>
     <script src="./display.js" defer></script>
     <script src="./hdr.js" defer></script>
     <script src="./audio.js" defer></script>
@@ -331,6 +333,11 @@
                 <button id="adapt-screen" class="play" type="button">读取并适配屏幕</button>
                 <p id="screen-info" class="hint" role="status"></p>
               </div>
+              <details class="catalog-panel" id="model-list">
+                <summary>机型与屏幕规格</summary>
+                <div class="model-library" id="model-library"></div>
+                <p class="hint model-scenario" id="model-scenario" hidden></p>
+              </details>
               <details class="calibration">
                 <summary id="ref-caption">参考白按 100 nit 估算 · 调整</summary>
                 <label for="reference-white">SDR 全白亮度（nit）</label
@@ -348,7 +355,7 @@
                   <button type="button" class="text-button" id="import-screen">导入屏幕读数…</button>
                   <input id="profile-file" type="file" accept=".json,application/json" hidden />
                   <button type="button" class="text-button" id="clear-screen" hidden>
-                    移除本机读数
+                    移除本页读数
                   </button>
                   <p id="import-message" class="hint" role="status"></p>
                 </div>

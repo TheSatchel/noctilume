@@ -10,7 +10,8 @@ if [[ ! -x /usr/libexec/corebrightnessdiag ]]; then
   exit 1
 fi
 
-profile=$(/usr/bin/osascript -l JavaScript <<'JXA'
+model_identifier=$(/usr/sbin/sysctl -n hw.model 2>/dev/null || true)
+profile=$(NOCTILUME_MODEL="$model_identifier" /usr/bin/osascript -l JavaScript <<'JXA'
 ObjC.import('Foundation');
 
 const diagnostic = $.NSTask.alloc.init;
@@ -49,6 +50,9 @@ const profile = {
   label: 'Mac 内置显示屏',
   capturedAt: new Date().toISOString()
 };
+// hw.model 是同款 Mac 共用的机型标识符。
+const modelIdentifier = ObjC.unwrap($.NSProcessInfo.processInfo.environment.objectForKey('NOCTILUME_MODEL'));
+if (/^[A-Za-z]+\d+,\d+$/.test(modelIdentifier)) profile.modelIdentifier = modelIdentifier;
 function positive(value) {
   return typeof value === 'number' && isFinite(value) && value > 0;
 }
@@ -70,7 +74,9 @@ if (positive(systemNits) && (edr.Headroom === 1 || agrees)) {
 include('availableHeadroom', edr.AvailableHeadroom);
 include('potentialHeadroom', caps.EDRPotentialHeadroom);
 include('peakNits', caps.MaxNitsEDR);
-if (!profile.referenceWhiteNits && !profile.availableHeadroom && !profile.potentialHeadroom && !profile.peakNits) {
+// 系统在当前显示模式下报告的 SDR 上限，与当前白场估算分别记录。
+include('sdrMaxNits', caps.MaxNits);
+if (!profile.referenceWhiteNits && !profile.availableHeadroom && !profile.potentialHeadroom && !profile.peakNits && !profile.sdrMaxNits) {
   throw Error('系统未报告可用的白场亮度或 HDR 能力。');
 }
 JSON.stringify(profile, null, 2);
